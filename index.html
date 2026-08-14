@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>专注番茄钟</title>
+<style>
+  :root {
+    --bg: #1a1625;
+    --card: #251f38;
+    --accent: #ff6b6b;
+    --accent-break: #4ecdc4;
+    --accent-long: #ffd93d;
+    --text: #f0eefc;
+    --muted: #9d97b5;
+    --track: #362e4d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #2a2140, var(--bg));
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px;
+  }
+  .app {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  h1 { font-size: 1.4rem; text-align: center; font-weight: 600; letter-spacing: 1px; }
+  h1 .em { font-size: 1.6rem; }
+
+  .modes { display: flex; gap: 8px; background: var(--card); padding: 6px; border-radius: 14px; }
+  .modes button {
+    flex: 1; border: none; background: transparent; color: var(--muted);
+    padding: 10px; border-radius: 10px; font-size: .85rem; cursor: pointer;
+    font-weight: 600; transition: all .2s;
+  }
+  .modes button.active { background: var(--track); color: var(--text); }
+
+  .timer-card {
+    background: var(--card); border-radius: 24px; padding: 32px 24px;
+    display: flex; flex-direction: column; align-items: center; gap: 24px;
+  }
+  .ring-wrap { position: relative; width: 260px; height: 260px; }
+  svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+  .track { fill: none; stroke: var(--track); stroke-width: 12; }
+  .progress { fill: none; stroke: var(--accent); stroke-width: 12; stroke-linecap: round;
+    transition: stroke-dashoffset .3s linear, stroke .3s; }
+  .time-label {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px;
+  }
+  .time-label .digits { font-size: 3.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .time-label .state { color: var(--muted); font-size: .9rem; letter-spacing: 2px; }
+
+  .controls { display: flex; gap: 12px; align-items: center; }
+  .controls button {
+    border: none; cursor: pointer; font-weight: 700; transition: transform .1s, opacity .2s;
+  }
+  .controls button:active { transform: scale(.94); }
+  .btn-main {
+    background: var(--accent); color: #1a1625; font-size: 1.05rem;
+    padding: 14px 44px; border-radius: 14px; letter-spacing: 1px;
+  }
+  .btn-icon {
+    background: var(--track); color: var(--text); width: 50px; height: 50px;
+    border-radius: 14px; font-size: 1.1rem;
+  }
+
+  .stats { display: flex; justify-content: space-around; color: var(--muted); font-size: .85rem; }
+  .stats b { display: block; color: var(--text); font-size: 1.3rem; margin-bottom: 2px; }
+
+  .tasks { background: var(--card); border-radius: 20px; padding: 20px; }
+  .tasks h2 { font-size: 1rem; margin-bottom: 14px; display: flex; justify-content: space-between; }
+  .tasks h2 span { color: var(--muted); font-weight: 400; font-size: .85rem; }
+  .add-row { display: flex; gap: 8px; margin-bottom: 14px; }
+  .add-row input {
+    flex: 1; background: var(--bg); border: 1px solid var(--track); color: var(--text);
+    padding: 12px 14px; border-radius: 12px; font-size: .95rem; outline: none;
+  }
+  .add-row input:focus { border-color: var(--accent); }
+  .add-row button {
+    background: var(--accent); border: none; color: #1a1625; width: 46px;
+    border-radius: 12px; font-size: 1.4rem; cursor: pointer; font-weight: 700;
+  }
+  ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  li {
+    display: flex; align-items: center; gap: 10px; background: var(--bg);
+    padding: 12px 14px; border-radius: 12px; animation: pop .2s ease;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(-4px); } }
+  li .check {
+    width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--muted);
+    cursor: pointer; flex-shrink: 0; display: grid; place-items: center;
+    font-size: .8rem; color: transparent; transition: all .15s;
+  }
+  li.done .check { background: var(--accent-break); border-color: var(--accent-break); color: #1a1625; }
+  li .name { flex: 1; font-size: .95rem; }
+  li.done .name { text-decoration: line-through; color: var(--muted); }
+  li .pomos { color: var(--muted); font-size: .8rem; }
+  li .del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1.1rem; opacity: .6; }
+  li .del:hover { color: var(--accent); opacity: 1; }
+  .empty { color: var(--muted); text-align: center; font-size: .9rem; padding: 8px; }
+  footer { text-align: center; color: var(--muted); font-size: .75rem; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1><span class="em">🍅</span> 专注番茄钟</h1>
+
+  <div class="modes">
+    <button data-mode="focus" class="active">专注</button>
+    <button data-mode="short">短休息</button>
+    <button data-mode="long">长休息</button>
+  </div>
+
+  <div class="timer-card">
+    <div class="ring-wrap">
+      <svg viewBox="0 0 100 100">
+        <circle class="track" cx="50" cy="50" r="45"></circle>
+        <circle class="progress" cx="50" cy="50" r="45"></circle>
+      </svg>
+      <div class="time-label">
+        <div class="digits" id="digits">25:00</div>
+        <div class="state" id="state">专注时间</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn-icon" id="resetBtn" title="重置">↺</button>
+      <button class="btn-main" id="startBtn">开始</button>
+      <button class="btn-icon" id="skipBtn" title="跳过">⏭</button>
+    </div>
+    <div class="stats">
+      <div><b id="doneCount">0</b>已完成番茄</div>
+      <div><b id="focusMin">0</b>专注分钟</div>
+    </div>
+  </div>
+
+  <div class="tasks">
+    <h2>今日任务 <span id="taskHint">拖动前先添加任务</span></h2>
+    <div class="add-row">
+      <input id="taskInput" placeholder="要专注做什么？" maxlength="60">
+      <button id="addBtn">+</button>
+    </div>
+    <ul id="taskList"></ul>
+  </div>
+
+  <footer>提示：可以一直开着这个标签页 · 数据保存在本地浏览器</footer>
+</div>
+
+<script>
+const DURATIONS = { focus: 25*60, short: 5*60, long: 15*60 };
+const LABELS = { focus: "专注时间", short: "短休息", long: "长休息" };
+const COLORS = { focus: "#ff6b6b", short: "#4ecdc4", long: "#ffd93d" };
+
+let mode = "focus";
+let remaining = DURATIONS[mode];
+let running = false;
+let ticker = null;
+let cyclesBeforeLong = 4;
+
+// 持久化状态
+const store = JSON.parse(localStorage.getItem("pomodoro") || "{}");
+let doneCount = store.doneCount || 0;
+let focusSeconds = store.focusSeconds || 0;
+let completedInCycle = store.completedInCycle || 0;
+let tasks = store.tasks || [];
+
+const $ = id => document.getElementById(id);
+const digits = $("digits"), stateEl = $("state"), progress = document.querySelector(".progress");
+const CIRC = 2 * Math.PI * 45;
+progress.style.strokeDasharray = CIRC;
+
+function save() {
+  localStorage.setItem("pomodoro", JSON.stringify({ doneCount, focusSeconds, completedInCycle, tasks }));
+}
+
+function fmt(s) {
+  const m = Math.floor(s/60), sec = s%60;
+  return `${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
+}
+
+function render() {
+  digits.textContent = fmt(remaining);
+  stateEl.textContent = LABELS[mode];
+  const frac = 1 - remaining / DURATIONS[mode];
+  progress.style.strokeDashoffset = CIRC * frac;
+  progress.style.stroke = COLORS[mode];
+  $("startBtn").textContent = running ? "暂停" : "开始";
+  $("startBtn").style.background = COLORS[mode];
+  document.querySelectorAll(".modes button").forEach(b =>
+    b.classList.toggle("active", b.dataset.mode === mode));
+  $("doneCount").textContent = doneCount;
+  $("focusMin").textContent = Math.floor(focusSeconds/60);
+  digits.parentElement.parentElement && (document.title = (running ? "▶ " : "") + fmt(remaining) + " · 番茄钟");
+}
+
+function setMode(m, autostart=false) {
+  mode = m;
+  remaining = DURATIONS[m];
+  running = false;
+  clearInterval(ticker);
+  render();
+  if (autostart) toggle();
+}
+
+function toggle() {
+  running = !running;
+  if (running) {
+    ticker = setInterval(tick, 1000);
+  } else {
+    clearInterval(ticker);
+  }
+  render();
+}
+
+function tick() {
+  remaining--;
+  if (mode === "focus") { focusSeconds++; }
+  if (remaining <= 0) {
+    finishSession();
+  }
+  render();
+  if (remaining % 5 === 0) save();
+}
+
+function finishSession() {
+  clearInterval(ticker);
+  running = false;
+  ding();
+  if (mode === "focus") {
+    doneCount++;
+    completedInCycle++;
+    // 给当前进行中的任务 +1 番茄
+    const active = tasks.find(t => !t.done);
+    if (active) active.pomos = (active.pomos||0) + 1;
+    renderTasks();
+    save();
+    if (completedInCycle % cyclesBeforeLong === 0) {
+      setMode("long", true);
+    } else {
+      setMode("short", true);
+    }
+  } else {
+    setMode("focus", true);
+  }
+}
+
+// 用 Web Audio 生成一个柔和的提示音（无需外部文件）
+function ding() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1108, 1318].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.type = "sine";
+      o.connect(g); g.connect(ctx.destination);
+      const t = ctx.currentTime + i*0.16;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.25, t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t+0.5);
+      o.start(t); o.stop(t+0.5);
+    });
+  } catch(e) {}
+}
+
+// ---- 任务列表 ----
+function renderTasks() {
+  const list = $("taskList");
+  list.innerHTML = "";
+  $("taskHint").textContent = tasks.length ? `${tasks.filter(t=>t.done).length}/${tasks.length} 完成` : "先添加一个任务";
+  if (!tasks.length) {
+    list.innerHTML = '<div class="empty">还没有任务，添加一个开始专注吧 ✨</div>';
+    return;
+  }
+  tasks.forEach((t, i) => {
+    const li = document.createElement("li");
+    if (t.done) li.classList.add("done");
+    li.innerHTML = `
+      <div class="check">✓</div>
+      <span class="name"></span>
+      <span class="pomos">${"🍅".repeat(t.pomos||0)}</span>
+      <button class="del">×</button>`;
+    li.querySelector(".name").textContent = t.name;
+    li.querySelector(".check").onclick = () => { t.done = !t.done; save(); renderTasks(); };
+    li.querySelector(".del").onclick = () => { tasks.splice(i,1); save(); renderTasks(); };
+    list.appendChild(li);
+  });
+}
+
+function addTask() {
+  const inp = $("taskInput");
+  const v = inp.value.trim();
+  if (!v) return;
+  tasks.push({ name: v, done: false, pomos: 0 });
+  inp.value = "";
+  save(); renderTasks();
+}
+
+// ---- 事件 ----
+$("startBtn").onclick = toggle;
+$("resetBtn").onclick = () => setMode(mode);
+$("skipBtn").onclick = () => { clearInterval(ticker); running=false; finishSessionSkip(); };
+function finishSessionSkip() {
+  // 跳过：不计入统计，直接切到下一段
+  if (mode === "focus") {
+    completedInCycle++;
+    (completedInCycle % cyclesBeforeLong === 0) ? setMode("long") : setMode("short");
+  } else setMode("focus");
+}
+document.querySelectorAll(".modes button").forEach(b =>
+  b.onclick = () => setMode(b.dataset.mode));
+$("addBtn").onclick = addTask;
+$("taskInput").addEventListener("keydown", e => { if (e.key === "Enter") addTask(); });
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); toggle(); }
+});
+
+renderTasks();
+render();
+</script>
+</body>
+</html>
